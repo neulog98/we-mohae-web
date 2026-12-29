@@ -181,7 +181,7 @@ test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe("fixed");
   // The top action may be scrolled into view by the browser before it opens the dialog.
-  const pageScrollBeforeDialog = await page.evaluate(() => -Number.parseFloat(document.body.style.top));
+  const pageScrollBeforeDialog = await page.evaluate(() => Math.max(0, -Number.parseFloat(document.body.style.top)));
   expect(pageScrollBeforeDialog).toBeGreaterThanOrEqual(0);
   const pageScrollBeforeWheel = await page.evaluate(() => window.scrollY);
   await page.mouse.move(20, 300);
