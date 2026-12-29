@@ -42,7 +42,7 @@ export function ddayLabel(date: Date, now = new Date()) {
 }
 
 export function buildMonthDays(monthDate: Date) {
-  const first = startOfWeek(startOfMonth(monthDate), { weekStartsOn: 0 });
+  const first = startOfWeek(startOfMonth(monthDate), { weekStartsOn: 1 });
   const last = endOfMonth(monthDate);
   const days: Date[] = [];
   let cursor = first;

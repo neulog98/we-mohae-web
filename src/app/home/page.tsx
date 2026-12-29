@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Plus } from "lucide-react";
+import { CalendarDays, CheckCircle2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthGate } from "@/components/layout/AuthGate";
 import { SchedulePreviewList } from "@/components/calendar/SchedulePreviewList";
@@ -34,43 +34,44 @@ function HomeContent({ profile }: { profile: UserProfile }) {
   const nextChecklistItems = checklistItems.filter((item) => !item.completed).slice(0, 4);
 
   return (
-    <AppShell mode={mode ?? "couple"} title="우리뭐해">
+    <AppShell mode={mode ?? "couple"} pageHeader={false}>
       <section className="space-y-5">
         <div>
           <p className="text-sm font-medium text-rosewood">{formatKoreanDate(new Date())}</p>
-          <h2 className="mt-2 text-3xl font-bold text-ink">우리 이번 주 뭐해?</h2>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-ink">우리 이번 주 뭐해?</h1>
           <p className="mt-3 text-sm leading-6 text-neutral-600">
             {connected && partner ? `${partner.displayName}님과 함께 일정을 보고 있어요.` : "초대코드로 파트너를 연결해보세요."}
           </p>
         </div>
 
-        <Link href="/calendar" className="flex items-center justify-center gap-2 rounded-md bg-rosewood py-3 text-sm font-semibold text-white">
-          <Plus size={18} />
-          일정 추가하기
-        </Link>
+        {mode === "wedding" && couple?.weddingDate && (
+          <div className="flex items-center justify-between rounded-2xl bg-petal p-4 text-plum sm:p-5">
+            <div>
+              <p className="text-xs font-semibold text-rosewood">우리의 결혼식</p>
+              <p className="mt-1 text-3xl font-extrabold tracking-tight">{ddayLabel(couple.weddingDate.toDate())}</p>
+              <p className="mt-1 text-xs text-rosewood">{formatKoreanDateTime(couple.weddingDate.toDate(), true)}</p>
+            </div>
+            <span aria-hidden="true" className="relative mr-2 block h-11 w-[72px] text-rosewood/75"><i className="absolute left-0 top-0 h-11 w-11 rounded-full border-2 border-current" /><i className="absolute right-0 top-0 h-11 w-11 rounded-full border-2 border-current" /></span>
+          </div>
+        )}
 
         <div>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-semibold text-ink">다가오는 일정이에요</h3>
-            <Link href="/calendar" className="flex min-h-11 items-center text-sm font-medium text-rosewood">전체보기</Link>
+            <h2 className="font-bold text-ink">다가오는 일정</h2>
+            <Link href="/calendar" className="flex min-h-11 items-center text-sm font-medium text-rosewood"><CalendarDays size={15} aria-hidden="true" className="mr-1.5" />전체 보기</Link>
           </div>
           <SchedulePreviewList schedules={schedules} loading={loading} />
         </div>
 
         {mode === "wedding" && (
           <>
-            {couple?.weddingDate && (
-              <div className="rounded-lg bg-white p-5 shadow-soft">
-                <p className="text-sm font-semibold text-rosewood">결혼식까지</p>
-                <p className="mt-1 text-3xl font-bold text-ink">{ddayLabel(couple.weddingDate.toDate())}</p>
-                <p className="mt-2 text-sm text-neutral-500">{formatKoreanDateTime(couple.weddingDate.toDate(), true)}</p>
-              </div>
-            )}
-
-            <div className="grid gap-3 md:grid-cols-3">
+            <div>
+              <h2 className="mb-2 font-bold">결혼 준비</h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <DashboardMetric label="미완료 준비" value={`${checklistSummary.remaining}개`} />
               <DashboardMetric label="예산 잔액" value={`${summary.remainingAmount.toLocaleString("ko-KR")}원`} />
               <DashboardMetric label="다가오는 결제" value={`${upcomingPayments.length}건`} />
+              </div>
             </div>
 
             <div>
@@ -78,7 +79,7 @@ function HomeContent({ profile }: { profile: UserProfile }) {
                 <h3 className="font-semibold text-ink">결혼 준비 체크리스트</h3>
                 <span className="text-sm font-semibold text-rosewood">{checklistSummary.progress}%</span>
               </div>
-              <div className="rounded-md bg-white p-4 shadow-soft">
+              <div className="planner-panel p-3">
                 <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
                   <div className="h-full rounded-full bg-rosewood" style={{ width: `${checklistSummary.progress}%` }} />
                 </div>
@@ -143,7 +144,7 @@ function HomeContent({ profile }: { profile: UserProfile }) {
                   {upcomingPayments.map((item) => {
                     const nextPaymentDate = getNextPaymentDate(item);
                     return (
-                    <article key={item.budgetId} className="rounded-md bg-white p-4 shadow-soft">
+                    <article key={item.budgetId} className="planner-panel p-3">
                       <div className="flex items-center justify-between gap-3">
                         <h4 className="truncate text-sm font-semibold text-ink">{item.title}</h4>
                         <span className="text-sm font-bold text-rosewood">{item.paidAmount.toLocaleString("ko-KR")}원</span>
@@ -166,7 +167,7 @@ function HomeContent({ profile }: { profile: UserProfile }) {
 
 function DashboardMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-white p-4 shadow-soft">
+    <div className="planner-panel p-3">
       <p className="text-xs font-semibold text-neutral-500">{label}</p>
       <p className="mt-1 text-lg font-bold text-ink">{value}</p>
     </div>
