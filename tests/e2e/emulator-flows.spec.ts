@@ -171,18 +171,18 @@ test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목
   await expect(budgetTable.getByText("웨딩홀 계약")).toBeVisible();
   await expect(page.getByText("예산 리포트")).toBeVisible();
   await expect(budgetTable.getByText("QA 웨딩홀")).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, 24));
   const addBudgetButton = page.getByRole("button", { name: "예산 항목 추가" });
   await addBudgetButton.scrollIntoViewIfNeeded();
   const pageScrollBeforeDialog = await page.evaluate(() => window.scrollY);
+  expect(pageScrollBeforeDialog).toBeGreaterThan(0);
   await addBudgetButton.click();
 
   const dialog = page.getByRole("dialog", { name: "예산 항목 추가" });
   await expect(dialog).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe("fixed");
-  await expect.poll(() => page.evaluate(() => document.body.style.top)).toBe(`-${pageScrollBeforeDialog}px`);
+  await expect.poll(() => page.evaluate(() => document.body.style.top)).toBe(`${-pageScrollBeforeDialog}px`);
   const pageScrollBeforeWheel = await page.evaluate(() => window.scrollY);
   await page.mouse.move(20, 300);
   await page.mouse.wheel(0, 900);
