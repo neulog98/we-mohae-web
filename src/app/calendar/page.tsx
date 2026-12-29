@@ -1,6 +1,6 @@
 "use client";
 
-import { isSameDay } from "date-fns";
+import { isSameDay, isSameMonth, startOfDay, startOfMonth } from "date-fns";
 import { Copy, Edit, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -35,11 +35,11 @@ function CalendarContent({ profile }: { profile: UserProfile }) {
   const [copySource, setCopySource] = useState<Schedule | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Schedule | null>(null);
-  const [scheduleType, setScheduleType] = useState<CoupleMode>("couple");
+  const [scheduleType, setScheduleType] = useState<CoupleMode | "all">("all");
   const { mode } = useCouple(profile);
   const { schedules, loading } = useMonthSchedules(profile.coupleId, monthDate);
   const visibleSchedules = useMemo(
-    () => schedules.filter((schedule) => schedule.type === (mode === "wedding" ? scheduleType : "couple")),
+    () => schedules.filter((schedule) => mode === "wedding" ? scheduleType === "all" || schedule.type === scheduleType : schedule.type === "couple"),
     [mode, scheduleType, schedules]
   );
   const selectedSchedules = useMemo(
@@ -47,87 +47,71 @@ function CalendarContent({ profile }: { profile: UserProfile }) {
     [visibleSchedules, selectedDate]
   );
   const dialogSchedule = editing ?? copySource;
-  const activeScheduleType = dialogSchedule?.type ?? (mode === "wedding" ? scheduleType : "couple");
+  const activeScheduleType = dialogSchedule?.type ?? (mode === "wedding" && scheduleType === "wedding" ? "wedding" : "couple");
   const formIntent = editing ? "edit" : copySource ? "copy" : "create";
 
+  const upcoming = visibleSchedules
+    .filter((schedule) => schedule.startAt.toDate() >= startOfDay(new Date()) && !isSameDay(schedule.startAt.toDate(), selectedDate))
+    .slice(0, 3);
+  const selectDate = (date: Date) => {
+    setSelectedDate(date);
+    if (!isSameMonth(date, monthDate)) setMonthDate(date);
+  };
+  const changeMonth = (date: Date) => {
+    setMonthDate(date);
+    if (!isSameMonth(date, selectedDate)) setSelectedDate(startOfMonth(date));
+  };
+
   return (
-    <AppShell mode={mode ?? "couple"} title="캘린더">
-      <section className="space-y-5">
-        {mode === "wedding" && (
-          <div className="grid grid-cols-2 gap-1 rounded-md bg-neutral-100 p-1 md:max-w-xl">
-	            <button
-	              type="button"
-	              onClick={() => {
-	                setScheduleType("couple");
-	                setEditing(null);
-	                setCopySource(null);
-	              }}
-              className={`min-h-11 rounded-md text-sm font-semibold ${
-                scheduleType === "couple" ? "bg-white text-rosewood shadow-sm" : "text-neutral-500"
-              }`}
-            >
-              커플 일정
-            </button>
-	            <button
-	              type="button"
-	              onClick={() => {
-	                setScheduleType("wedding");
-	                setEditing(null);
-	                setCopySource(null);
-	              }}
-              className={`min-h-11 rounded-md text-sm font-semibold ${
-                scheduleType === "wedding" ? "bg-white text-mint shadow-sm" : "text-neutral-500"
-              }`}
-            >
-              결혼 준비 일정
-            </button>
+    <AppShell mode={mode ?? "couple"} pageHeader={false}>
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="planner-kicker hidden md:block">우리의 공간 / 캘린더</p>
+            <h1 className="text-2xl font-bold tracking-tight md:mt-2 md:text-3xl">공유 캘린더</h1>
+            <p className="mt-1.5 text-xs text-neutral-600 sm:text-sm">우리 일정을 달력에서 한눈에 확인해요.</p>
           </div>
-        )}
-
-        <div className="space-y-5 md:grid md:grid-cols-[minmax(0,560px)_minmax(360px,1fr)] md:items-start md:gap-5 md:space-y-0">
-          <MonthCalendar
-            monthDate={monthDate}
-            selectedDate={selectedDate}
-            schedules={visibleSchedules}
-            onMonthChange={setMonthDate}
-            onSelectDate={setSelectedDate}
+          <button type="button" className="planner-action" onClick={() => {
+            setEditing(null);
+            setCopySource(null);
+            setFormOpen(true);
+          }}>
+            <Plus size={16} aria-hidden="true" /> 일정 추가
+          </button>
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(245px,0.43fr)]">
+          <MonthCalendar monthDate={monthDate} selectedDate={selectedDate} schedules={visibleSchedules}
+            onMonthChange={changeMonth} onSelectDate={selectDate}
+            filters={mode === "wedding" && (
+              <div aria-label="일정 유형" className="mb-1 flex flex-wrap gap-1">
+                {([["all", "전체"], ["couple", "커플 일정"], ["wedding", "결혼 준비 일정"]] as const).map(([type, label]) => (
+                  <button key={type} type="button" aria-pressed={scheduleType === type} onClick={() => setScheduleType(type)}
+                    className={`min-h-10 rounded-full border px-2.5 text-xs font-semibold sm:px-3 ${scheduleType === type ? "border-petal bg-petal text-rosewood" : "border-line text-neutral-600 hover:bg-cloud"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           />
-
-          <div className="space-y-5">
-            <ScheduleList
-              loading={loading}
-              mode={mode}
-              scheduleType={scheduleType}
-              selectedDate={selectedDate}
-              schedules={selectedSchedules}
-              onEdit={(schedule) => {
-                setEditing(schedule);
-                setCopySource(null);
-                setFormOpen(true);
-              }}
-              onCopy={(schedule) => {
-                setCopySource(schedule);
-                setEditing(null);
-                setFormOpen(true);
-              }}
-              onDelete={setDeleteTarget}
-            />
-
-	            <button
-	              type="button"
-	              onClick={() => {
-	                setEditing(null);
-	                setCopySource(null);
-	                setFormOpen(true);
-	              }}
-	              className="flex w-full items-center justify-center gap-2 rounded-md bg-rosewood py-3 text-sm font-semibold text-white"
-	            >
-	              <Plus size={18} />
-	              일정 추가
-	            </button>
-	          </div>
-	        </div>
-	      </section>
+          <div className="grid min-w-0 gap-3">
+            <ScheduleList loading={loading} selectedDate={selectedDate} schedules={selectedSchedules}
+              onEdit={(schedule) => { setEditing(schedule); setCopySource(null); setFormOpen(true); }}
+              onCopy={(schedule) => { setEditing(null); setCopySource(schedule); setFormOpen(true); }}
+              onDelete={setDeleteTarget} />
+            <section className="planner-panel hidden p-4 lg:block" aria-label="이 달의 다가오는 일정">
+              <p className="planner-kicker">이 달의 일정</p>
+              <h2 className="mt-1 font-bold">다가오는 일정</h2>
+              {!upcoming.length && <p className="mt-2 text-xs text-neutral-600">이 달에 다가오는 일정이 없어요.</p>}
+              {upcoming.map((schedule) => (
+                <button key={schedule.scheduleId} type="button" onClick={() => selectDate(schedule.startAt.toDate())} className="block min-h-11 w-full border-b border-line py-2 text-left last:border-0 hover:text-rosewood">
+                  <span className="block break-words text-sm font-semibold">{schedule.title}</span>
+                  <span className="text-xs text-neutral-600">{formatKoreanDateTime(schedule.startAt.toDate(), schedule.allDay)}</span>
+                </button>
+              ))}
+            </section>
+          </div>
+        </div>
+      </section>
         {formOpen && (
           <ScheduleDialog
             key={`${formIntent}-${dialogSchedule?.scheduleId ?? selectedDate.toISOString()}`}
@@ -181,8 +165,6 @@ function CalendarContent({ profile }: { profile: UserProfile }) {
 
 function ScheduleList({
   loading,
-  mode,
-  scheduleType,
   selectedDate,
   schedules,
   onEdit,
@@ -190,8 +172,6 @@ function ScheduleList({
   onDelete
 }: {
   loading: boolean;
-  mode: CoupleMode | null;
-  scheduleType: CoupleMode;
   selectedDate: Date;
   schedules: Schedule[];
   onEdit: (schedule: Schedule) => void;
@@ -203,24 +183,21 @@ function ScheduleList({
   }
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-semibold text-ink">{formatKoreanDate(selectedDate)}</h2>
-        {mode === "wedding" && (
-          <span className={`rounded-full px-2 py-1 text-xs font-semibold ${scheduleType === "couple" ? "bg-rosewood/10 text-rosewood" : "bg-mint/10 text-mint"}`}>
-            {scheduleType === "couple" ? "커플 일정" : "결혼 준비"}
-          </span>
-        )}
+    <section aria-label="선택한 날의 일정" className="planner-panel min-w-0 p-4">
+      <p className="planner-kicker">선택한 날</p>
+      <div className="mb-3 mt-1 flex flex-wrap items-center justify-between gap-1">
+        <h2 className="font-bold text-ink">{formatKoreanDate(selectedDate)}</h2>
+        <span className="text-xs font-semibold text-rosewood">일정 {schedules.length}개</span>
       </div>
       {schedules.length === 0 ? (
         <EmptyView label="두 분의 첫 일정을 추가해보세요" />
       ) : (
         <div className="space-y-2">
           {schedules.map((schedule) => (
-            <article key={schedule.scheduleId} className="rounded-md bg-white p-4 shadow-soft">
-              <div className="flex items-start justify-between gap-3">
+            <article key={schedule.scheduleId} className="border-b border-line py-2 last:border-0">
+              <div className="flex flex-wrap items-start justify-between gap-1.5">
                 <div className="min-w-0">
-                  <h3 className="truncate font-semibold text-ink">{schedule.title}</h3>
+                  <h3 className="break-words font-semibold text-ink">{schedule.title}</h3>
                   <p className="mt-1 text-xs text-neutral-500">
                     {formatKoreanDateTime(schedule.startAt.toDate(), schedule.allDay)} · {schedule.category}
                   </p>
@@ -253,7 +230,7 @@ function ScheduleList({
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

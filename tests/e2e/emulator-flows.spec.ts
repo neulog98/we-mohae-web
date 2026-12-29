@@ -86,13 +86,14 @@ test("예비부부 캘린더는 일정 타입 필터를 분리하고 커플 일�
 	  expect(calendarBox).not.toBeNull();
 	  expect(addButtonBox).not.toBeNull();
 	  expect(calendarBox!.x).toBeLessThan(addButtonBox!.x);
-	  expect(calendarBox!.width).toBeLessThanOrEqual(590);
+	  expect(calendarBox!.width).toBeGreaterThan(550);
 	  await expect(page.getByRole("form", { name: "커플 일정 추가" })).toHaveCount(0);
 
 	  await expect(page.getByRole("button", { name: "커플 일정", exact: true })).toBeVisible();
 	  await expect(page.getByRole("button", { name: "결혼 준비 일정", exact: true })).toBeVisible();
 
-	  const weddingTitle = "QA 웨딩 일정";
+	  const selectedDay = page.getByRole("region", { name: "선택한 날의 일정" });
+  const weddingTitle = "QA 웨딩 일정";
 	  await page.getByRole("button", { name: "결혼 준비 일정", exact: true }).click();
   await page.getByRole("button", { name: "일정 추가" }).click();
   const addDialog = page.getByRole("dialog", { name: "일정 추가" });
@@ -112,12 +113,15 @@ test("예비부부 캘린더는 일정 타입 필터를 분리하고 커플 일�
 	  await addDialog.getByLabel("종료일").fill("");
 	  await addDialog.getByRole("button", { name: "결혼 준비 일정 추가" }).click();
 	  await expect(addDialog).toBeHidden();
-	  await expect(page.getByText(weddingTitle)).toBeVisible();
+	  await expect(selectedDay.getByText(weddingTitle)).toBeVisible();
 	  await expect(page.getByText("담당 신부 · QA 스튜디오 · 010-1234-5678")).toBeVisible();
 
 	  await page.getByRole("button", { name: "커플 일정", exact: true }).click();
-  await expect(page.getByText(weddingTitle)).toHaveCount(0);
-  await expect(page.getByText("QA 데이트 일정")).toBeVisible();
+  await expect(selectedDay.getByText(weddingTitle)).toHaveCount(0);
+  await page.getByRole("button", { name: "전체", exact: true }).click();
+  await expect(selectedDay.getByText(weddingTitle)).toBeVisible();
+  await page.getByRole("button", { name: "커플 일정", exact: true }).click();
+  await expect(selectedDay.getByText("QA 데이트 일정")).toBeVisible();
 
 	  const title = "QA 데이트 일정";
 	  const updatedTitle = "QA 데이트 일정 수정";
@@ -128,7 +132,7 @@ test("예비부부 캘린더는 일정 타입 필터를 분리하고 커플 일�
 	  await editDialog.getByLabel("일정 제목").fill(updatedTitle);
 	  await editDialog.getByRole("button", { name: "일정 수정" }).click();
 	  await expect(editDialog).toBeHidden();
-	  await expect(page.getByText(updatedTitle)).toBeVisible();
+	  await expect(selectedDay.getByText(updatedTitle)).toBeVisible();
 
 	  const copyTarget = await page.evaluate(() => {
 	    const target = new Date();
@@ -148,14 +152,14 @@ test("예비부부 캘린더는 일정 타입 필터를 분리하고 커플 일�
 	  await copyDialog.getByRole("button", { name: "일정 복사" }).click();
 	  await expect(copyDialog).toBeHidden();
 	  await page.getByLabel(copyTarget.label).click();
-	  await expect(page.getByText(copiedTitle)).toBeVisible();
+	  await expect(selectedDay.getByText(copiedTitle)).toBeVisible();
 
 	  const copiedArticle = page.locator("article").filter({ hasText: copiedTitle });
 	  await copiedArticle.getByLabel("일정 삭제").click();
 	  const deleteDialog = page.getByRole("dialog", { name: "일정을 삭제할까요?" });
 	  await expect(deleteDialog).toBeVisible();
 	  await deleteDialog.getByRole("button", { name: "삭제" }).click();
-	  await expect(page.getByText(copiedTitle)).toHaveCount(0);
+	  await expect(selectedDay.getByText(copiedTitle)).toHaveCount(0);
 	});
 
 test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목록 반영을 검증한다", async ({ page }) => {
@@ -168,10 +172,10 @@ test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목
   await expect(page.getByText("예산 리포트")).toBeVisible();
   await expect(budgetTable.getByText("QA 웨딩홀")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const pageScrollBeforeDialog = await page.evaluate(() => window.scrollY);
-  expect(pageScrollBeforeDialog).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const addBudgetButton = page.getByRole("button", { name: "예산 항목 추가" });
   await addBudgetButton.scrollIntoViewIfNeeded();
+  const pageScrollBeforeDialog = await page.evaluate(() => window.scrollY);
   await addBudgetButton.click();
 
   const dialog = page.getByRole("dialog", { name: "예산 항목 추가" });
@@ -238,4 +242,29 @@ test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목
   await expect(budgetTable.getByRole("row", { name: /QA 초과 예산/ }).getByText("예산초과")).toBeVisible();
   await page.getByRole("button", { name: "필터 초기화" }).click();
   await expect(budgetTable.getByText("웨딩홀 계약")).toBeVisible();
+});
+
+
+test("모바일에서 월간 달력, 선택한 날과 예산 요약이 화면 너비 안에 표시된다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, e2eUsers.weddingOwner.email);
+  await expect(page.getByRole("heading", { name: "우리 이번 주 뭐해?" })).toBeVisible();
+  await page.getByRole("link", { name: "캘린더", exact: true }).click();
+  const calendar = page.getByRole("region", { name: "월간 캘린더" });
+  const selectedDay = page.getByRole("region", { name: "선택한 날의 일정" });
+  await expect(calendar).toBeVisible();
+  await expect(selectedDay).toBeVisible();
+  const currentPeriod = await calendar.getByRole("heading").textContent();
+  await calendar.getByRole("button", { name: "다음 달" }).click();
+  await expect(calendar.getByRole("heading")).not.toHaveText(currentPeriod ?? "");
+  await calendar.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(calendar.getByRole("heading")).toHaveText(currentPeriod ?? "");
+  const calendarBounds = await calendar.boundingBox();
+  const selectedBounds = await selectedDay.boundingBox();
+  expect(selectedBounds!.y).toBeGreaterThan(calendarBounds!.y + calendarBounds!.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("link", { name: "예산관리" }).click();
+  await expect(page.getByRole("region", { name: "남은 예산" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "다가오는 결제" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

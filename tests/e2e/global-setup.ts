@@ -89,10 +89,16 @@ async function seedWeddingCouple(auth: Auth, db: Firestore, weddingOwnerUid: str
   const today = new Date();
   today.setSeconds(0, 0);
   const scheduleAt = Timestamp.fromDate(today);
-  const contractDate = Timestamp.fromDate(new Date("2026-06-10T00:00:00+09:00"));
-  const balanceDate = Timestamp.fromDate(new Date("2026-06-30T00:00:00+09:00"));
-  const weddingDate = Timestamp.fromDate(new Date("2026-12-12T12:00:00+09:00"));
-  const checklistDueDate = Timestamp.fromDate(new Date("2026-07-01T00:00:00+09:00"));
+  const dateInDays = (days: number) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() + days);
+    date.setHours(12, 0, 0, 0);
+    return Timestamp.fromDate(date);
+  };
+  const contractDate = dateInDays(3);
+  const balanceDate = dateInDays(30);
+  const weddingDate = dateInDays(90);
+  const checklistDueDate = dateInDays(10);
 
   await signInWithEmailAndPassword(auth, e2eUsers.weddingOwner.email, password);
 

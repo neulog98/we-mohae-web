@@ -60,6 +60,13 @@ function BudgetContent({ profile }: { profile: UserProfile }) {
       ),
     [budgets, category, dueFrom, dueTo, payer, searchQuery, sort, status]
   );
+  const upcomingPayments = sortBudgets(budgets, "dueDate")
+    .flatMap((item) => {
+      const date = getNextPaymentDate(item);
+      return date ? [{ item, date }] : [];
+    })
+    .slice(0, 3);
+  const paidPercent = summary.estimatedAmount > 0 ? Math.max(0, Math.min(100, Math.round(summary.paidAmount / summary.estimatedAmount * 100))) : 0;
   const hasActiveFilters = Boolean(searchQuery.trim()) || category !== "전체" || payer !== "전체" || status !== "전체" || Boolean(dueFrom) || Boolean(dueTo);
 
   useEffect(() => {
@@ -75,12 +82,42 @@ function BudgetContent({ profile }: { profile: UserProfile }) {
   }
 
   return (
-    <AppShell mode="wedding" title="예산관리">
+    <AppShell mode="wedding" pageHeader={false}>
       <section className="space-y-5">
-        <BudgetSummary summary={summary} />
-        <BudgetReport summary={summary} budgetGoalAmount={couple?.budgetGoalAmount ?? 0} itemCount={budgets.length} />
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="planner-kicker hidden md:block">우리의 공간 / 예산</p>
+            <h1 className="text-2xl font-bold tracking-tight md:mt-2 md:text-3xl">예산</h1>
+            <p className="mt-1.5 text-xs text-neutral-600 sm:text-sm">얼마 남았는지, 다음 결제는 언제인지 확인해요.</p>
+          </div>
+          <button type="button" aria-label="예산 항목 추가" onClick={() => { setEditing(null); setFormOpen(true); }} className="planner-action">
+            <Plus size={16} aria-hidden="true" /> 예산 추가
+          </button>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <section aria-label="남은 예산" className="rounded-2xl bg-petal p-4 text-plum sm:p-5">
+            <h2 className="text-xs font-semibold text-rosewood">남은 예산</h2>
+            {loading ? <p className="mt-2 text-sm">예산을 불러오는 중이에요.</p> : <>
+              <p className="mt-1 break-words text-3xl font-extrabold tracking-tight">{formatCurrency(summary.remainingAmount)}</p>
+              <div role="progressbar" aria-label="예상 예산 대비 지출" aria-valuenow={paidPercent} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-1.5 overflow-hidden rounded-full bg-plum/15">
+                <div className="h-full rounded-full bg-plum" style={{ width: `${paidPercent}%` }} />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed">예상 {formatCurrency(summary.estimatedAmount)} · 지출 {formatCurrency(summary.paidAmount)}</p>
+            </>}
+          </section>
+          <section aria-label="다가오는 결제" className="planner-panel p-4">
+            <h2 className="font-bold">다가오는 결제</h2>
+            {loading ? <p className="mt-2 text-sm text-neutral-600">결제 일정을 불러오는 중이에요.</p> : !upcomingPayments.length ? <p className="mt-2 text-sm text-neutral-600">예정된 결제일이 없어요.</p> : upcomingPayments.map(({ item, date }) => (
+              <div key={item.budgetId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-line py-2 last:border-0">
+                <p className="min-w-0 break-words text-sm font-semibold">{item.title}</p>
+                <p className="text-xs text-neutral-600">{formatKoreanDate(date)} · {item.category}</p>
+              </div>
+            ))}
+          </section>
+        </div>
 
-        <div className="rounded-lg bg-white p-4 shadow-soft">
+        <div className="planner-panel p-4">
+          <h2 className="mb-2 font-bold">전체 항목</h2>
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" size={17} />
             <label className="sr-only" htmlFor="budget-search">예산 검색</label>
@@ -159,7 +196,7 @@ function BudgetContent({ profile }: { profile: UserProfile }) {
           </div>
         </div>
 
-        <div className="grid gap-2 md:grid-cols-2">
+        <div hidden={budgets.length !== 0} className="md:max-w-sm">
           {budgets.length === 0 && (
             <button
               type="button"
@@ -177,17 +214,6 @@ function BudgetContent({ profile }: { profile: UserProfile }) {
               예산 템플릿 불러오기
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-rosewood py-3 text-sm font-semibold text-white"
-          >
-            <Plus size={18} />
-            예산 항목 추가
-          </button>
         </div>
 
         <div>
@@ -254,6 +280,8 @@ function BudgetContent({ profile }: { profile: UserProfile }) {
           )}
         </div>
 
+        <BudgetReport summary={summary} budgetGoalAmount={couple?.budgetGoalAmount ?? 0} itemCount={budgets.length} />
+        <BudgetSummary summary={summary} />
       </section>
       {formOpen && (
         <BudgetForm
