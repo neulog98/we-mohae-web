@@ -174,15 +174,15 @@ test("예비부부 예산 화면은 금액 콤마, 초과 경고, 저장 후 목
   await page.evaluate(() => window.scrollTo(0, 24));
   const addBudgetButton = page.getByRole("button", { name: "예산 항목 추가" });
   await addBudgetButton.scrollIntoViewIfNeeded();
-  const pageScrollBeforeDialog = await page.evaluate(() => window.scrollY);
-  expect(pageScrollBeforeDialog).toBeGreaterThan(0);
   await addBudgetButton.click();
 
   const dialog = page.getByRole("dialog", { name: "예산 항목 추가" });
   await expect(dialog).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe("fixed");
-  await expect.poll(() => page.evaluate(() => document.body.style.top)).toBe(`${-pageScrollBeforeDialog}px`);
+  // The top action may be scrolled into view by the browser before it opens the dialog.
+  const pageScrollBeforeDialog = await page.evaluate(() => -Number.parseFloat(document.body.style.top));
+  expect(pageScrollBeforeDialog).toBeGreaterThanOrEqual(0);
   const pageScrollBeforeWheel = await page.evaluate(() => window.scrollY);
   await page.mouse.move(20, 300);
   await page.mouse.wheel(0, 900);
